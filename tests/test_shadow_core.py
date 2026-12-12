@@ -101,6 +101,26 @@ def test_pricing_pii_redaction_and_safe_yaml_persistence(tmp_path: Path):
     assert loaded.primary.api_key is None
 
 
+def test_estimate_cost_matches_catalog_keys_on_boundaries():
+    remote = "https://api.openai.com/v1"
+    o1_cost = estimate_cost_usd("o1", remote, 1_000_000, 1_000_000)
+    assert o1_cost == pytest.approx(75.0)
+    assert estimate_cost_usd("openai/o1", remote, 1_000_000, 1_000_000) == pytest.approx(o1_cost)
+    assert estimate_cost_usd("o1-2024-12-17", remote, 1_000_000, 1_000_000) == pytest.approx(o1_cost)
+    assert estimate_cost_usd("O1", remote, 1_000_000, 1_000_000) == pytest.approx(o1_cost)
+
+    # Letters o1 inside another token are not the o1 catalog key.
+    for name in ("demo1", "zero1", "pro1", "o1preview"):
+        assert estimate_cost_usd(name, remote, 1_000_000, 1_000_000) == 0.0
+
+    assert estimate_cost_usd("gpt-4o-mini", remote, 1_000_000, 1_000_000) == pytest.approx(0.75)
+    assert estimate_cost_usd("gpt-4.1-mini", remote, 1_000_000, 1_000_000) == pytest.approx(2.0)
+    assert estimate_cost_usd("gpt-4o-2024-08-06", remote, 1_000_000, 1_000_000) == pytest.approx(12.50)
+    assert estimate_cost_usd("ft:gpt-4o:org", remote, 1_000_000, 1_000_000) == pytest.approx(12.50)
+    assert estimate_cost_usd("claude-3-5-haiku-20241022", remote, 1_000_000, 1_000_000) == pytest.approx(4.80)
+    assert estimate_cost_usd("o1", "http://127.0.0.1:8000/v1", 1_000_000, 1_000_000) == 0.0
+
+
 def test_sqlite_store_demo_verdicts_cache_and_export(tmp_path: Path):
     store = CaptureStore(tmp_path / "test.db")
     try:
