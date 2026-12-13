@@ -109,9 +109,29 @@ def test_estimate_cost_matches_catalog_keys_on_boundaries():
     assert estimate_cost_usd("o1-2024-12-17", remote, 1_000_000, 1_000_000) == pytest.approx(o1_cost)
     assert estimate_cost_usd("O1", remote, 1_000_000, 1_000_000) == pytest.approx(o1_cost)
 
-    # Letters o1 inside another token are not the o1 catalog key.
-    for name in ("demo1", "zero1", "pro1", "o1preview"):
+    # Letters o1 inside another token or non-version dotted names do not match.
+    for name in (
+        "demo1",
+        "zero1",
+        "pro1",
+        "o1preview",
+        "demo1.5",
+        "o1.5",
+        "custom.o1",
+        "o1.experimental",
+        "claude-sonnet-4.5preview",
+        "o3-mini.5",
+        "gpt-4o.123",
+    ):
         assert estimate_cost_usd(name, remote, 1_000_000, 1_000_000) == 0.0
+
+    # Non-numeric keys do not accept dotted suffixes (gpt-4o-mini.5 does not match gpt-4o-mini, falling back to gpt-4o at $12.50).
+    assert estimate_cost_usd("gpt-4o-mini.5", remote, 1_000_000, 1_000_000) == pytest.approx(12.50)
+
+    openrouter = "https://openrouter.ai/api/v1"
+    assert estimate_cost_usd("anthropic/claude-sonnet-4.5", openrouter, 1_000_000, 1_000_000) == pytest.approx(18.0)
+    assert estimate_cost_usd("anthropic/claude-haiku-4.5", openrouter, 1_000_000, 1_000_000) == pytest.approx(6.0)
+    assert estimate_cost_usd("anthropic/claude-opus-4.5", openrouter, 1_000_000, 1_000_000) == pytest.approx(90.0)
 
     assert estimate_cost_usd("gpt-4o-mini", remote, 1_000_000, 1_000_000) == pytest.approx(0.75)
     assert estimate_cost_usd("gpt-4.1-mini", remote, 1_000_000, 1_000_000) == pytest.approx(2.0)
